@@ -6,6 +6,7 @@
   <title>Studio — Tone ID</title>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <script src="js/vocal-analysis.js"></script>
   <style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
     :root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2330;--border:rgba(255,255,255,.08);--border2:rgba(255,255,255,.16);--text:#e6edf3;--muted:#7d8590;--teal:#3ecfaa;--blue:#5b9cf6;--amber:#e09940;--coral:#e8614a;--purple:#a78bfa;--radius:10px;--radius-lg:16px}
@@ -19,7 +20,7 @@
     .card-title{font-size:15px;font-weight:500;margin-bottom:4px} .card-desc{font-size:13px;color:var(--muted);line-height:1.6}
     .sec-label{font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}
     .mode-tabs,.sub-tabs{display:flex;margin-bottom:16px;border:1px solid var(--border2);border-radius:var(--radius);overflow:hidden}
-    .tab-btn{flex:1;background:transparent;border:none;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:13px;padding:10px;cursor:pointer;transition:background .15s,color .15s}
+    .tab-btn{flex:1;background:transparent;border:none;border-radius:0;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:13px;padding:10px;cursor:pointer;transition:background .15s,color .15s}
     .tab-btn:hover{background:var(--surface2);color:var(--text)} .tab-btn.active{background:var(--surface2);color:var(--text);border-bottom:2px solid var(--teal)}
     .upload-zone{border:1.5px dashed var(--border2);border-radius:var(--radius-lg);padding:2rem 1.5rem;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;margin-bottom:14px;position:relative}
     .upload-zone:hover,.upload-zone.dragover{border-color:var(--teal);background:rgba(62,207,170,.04)}
@@ -51,50 +52,56 @@
     .download-link:hover{text-decoration:underline}
     /* player */
     .sync-player{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;margin-bottom:12px}
-    .player-row{display:flex;align-items:center;gap:10px}
-    .player-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border2);background:transparent;display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;flex-shrink:0;color:var(--text)}
+    .player-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .player-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border2);background:transparent;display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;flex-shrink:0;color:var(--text);padding:0}
     .player-btn:hover{background:var(--surface);border-color:var(--teal)}
     .player-time{font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);white-space:nowrap;min-width:80px}
-    .player-seek{flex:1;accent-color:var(--teal);height:4px;cursor:pointer}
-    /* timeline acordes */
+    .player-seek{flex:1;min-width:120px;accent-color:var(--teal);height:4px;cursor:pointer}
+    select{background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:12px;padding:6px 8px}
+    .src-sel{display:none;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+    /* tom */
+    .keybar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+    .key-title{font-size:13px;color:var(--muted)} .key-title b{color:var(--text);font-weight:500}
+    .key-conf{font-size:11px;color:var(--amber);margin-left:6px}
+    .palette{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+    .chip{display:flex;align-items:baseline;gap:6px;padding:5px 10px;border-radius:8px;font-family:'DM Mono',monospace;font-size:12px;background:var(--surface2);border:1px solid var(--border2)}
+    .chip:hover{border-color:var(--teal)} .chip .rn{font-size:10px;color:var(--muted)}
+    /* timeline */
+    .tl-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 6px}
+    .tl-head .sec-label{margin:0}
     .chord-timeline-wrap{position:relative;height:48px;margin-bottom:12px;border-radius:var(--radius);overflow:hidden;background:var(--surface2);border:1px solid var(--border)}
-    .chord-seg{position:absolute;top:0;height:100%;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:11px;font-weight:500;cursor:pointer;border-right:1px solid rgba(0,0,0,.3);overflow:hidden;white-space:nowrap;padding:0 4px;transition:opacity .15s}
+    .chord-seg{position:absolute;top:0;height:100%;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:11px;font-weight:500;cursor:pointer;border-right:1px solid rgba(0,0,0,.3);overflow:hidden;white-space:nowrap;padding:0 2px;transition:opacity .15s}
     .chord-seg:hover{opacity:.85} .chord-seg.active-seg{outline:2px solid #fff;outline-offset:-2px;z-index:2}
-    .tl-cursor{position:absolute;top:0;width:2px;background:rgba(255,255,255,.9);height:100%;pointer-events:none;z-index:3;transition:left .08s linear}
-    /* gráfico notas (vocal) */
-    .note-timeline-wrap{position:relative;height:140px;margin-bottom:12px}
-    /* painel live */
-    .live-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
-    @media(max-width:620px){.live-grid{grid-template-columns:1fr}}
+    .tl-cursor{position:absolute;top:0;width:2px;background:rgba(255,255,255,.9);height:100%;pointer-events:none;z-index:3}
+    .note-timeline-wrap{position:relative;height:230px;margin-bottom:6px}
+    .note-timeline-wrap canvas{cursor:pointer}
+    /* live */
+    .live-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px;margin-bottom:12px}
+    @media(max-width:700px){.live-grid{grid-template-columns:1fr}}
     .live-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:1rem}
     .live-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
     .live-name{font-family:'DM Mono',monospace;font-size:2.2rem;font-weight:500;line-height:1;color:var(--teal)}
-    .live-sub{font-size:12px;color:var(--muted);margin-top:4px}
-    .live-accent{font-size:11px;color:var(--amber);margin-top:2px}
-    .midi-live-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
-    .midi-group-lbl{font-size:10px;color:var(--muted);margin-bottom:4px;margin-top:8px}
-    .midi-group-lbl:first-of-type{margin-top:0}
-    .midi-row{display:flex;flex-wrap:wrap;gap:5px}
-    .mn{font-family:'DM Mono',monospace;font-size:11px;padding:3px 8px;border-radius:5px;background:var(--surface);border:1px solid var(--border2);color:var(--text)}
-    .mn.root{background:rgba(62,207,170,.12);border-color:var(--teal);color:var(--teal)}
-    .mn.har{background:rgba(91,156,246,.10);border-color:var(--blue);color:var(--blue)}
-    .mn.col{background:rgba(167,139,250,.10);border-color:var(--purple);color:var(--purple)}
-    /* dicas */
-    .tips-panel{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;margin-bottom:12px}
-    .tips-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
-    .tip-item{font-size:12px;color:var(--muted);line-height:1.6;padding:6px 0;border-bottom:1px solid var(--border)}
-    .tip-item:last-child{border-bottom:none}
-    /* range badges */
-    .range-badges{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+    .live-sub{font-size:12px;color:var(--muted);margin-top:6px}
+    .cand{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)}
+    .cand:last-child{border-bottom:none}
+    .cand-name{font-family:'DM Mono',monospace;font-size:15px;font-weight:500}
+    .cand-num{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);margin-left:8px}
+    .cand-off{font-size:10px;color:var(--amber);margin-left:8px}
+    .cand-sub{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4}
+    .cand-sub b{color:var(--teal);font-weight:500}
+    .mini{width:30px;height:30px;border-radius:50%;padding:0;font-size:11px;flex-shrink:0;background:transparent}
+    .muted-note{font-size:12px;color:var(--muted);line-height:1.5}
+    .disclaimer{font-size:12px;color:var(--muted);line-height:1.6;border-left:2px solid var(--amber);padding:2px 0 2px 12px;margin-bottom:12px}
+    /* fallback */
+    .fallback{display:none;margin-top:14px}
+    .btn-link{display:inline-block;text-decoration:none;color:var(--blue);border:1px solid var(--blue);border-radius:var(--radius);padding:7px 14px;font-size:13px;margin:10px 10px 0 0}
+    .btn-link:hover{background:rgba(91,156,246,.1)}
+    .fallback input[type=file]{margin-top:12px;font-size:12px;color:var(--muted);display:block}
+    /* range */
+    .range-badges{display:flex;gap:10px;flex-wrap:wrap}
     .rb{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius);padding:8px 14px;text-align:center;min-width:72px}
     .rb-val{font-family:'DM Mono',monospace;font-size:1.2rem;font-weight:500;color:var(--text)}
     .rb-lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
-    .technique-list{display:flex;flex-direction:column;gap:8px}
-    .technique{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px}
-    .technique-name{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px}
-    .technique-desc{font-size:12px;color:var(--muted);line-height:1.5}
-    .empty-state{text-align:center;padding:2rem;color:var(--muted);font-size:13px}
-    .empty-state .icon{font-size:2rem;margin-bottom:8px;display:block;opacity:.4}
     .error-msg{background:rgba(232,97,74,.1);border:1px solid rgba(232,97,74,.3);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--coral);margin-top:10px;display:none}
   </style>
 </head>
@@ -116,7 +123,7 @@
   <div id="mode-stems">
     <div class="card">
       <div class="card-title">Separar voz e instrumentos</div>
-      <div class="card-desc">Faça upload de um arquivo de áudio. A IA vai isolar voz, bateria, baixo e outros instrumentos em faixas separadas.</div>
+      <div class="card-desc">Faça upload de um arquivo de áudio. A IA vai isolar a voz e o acompanhamento em faixas separadas.</div>
     </div>
     <div class="upload-zone" id="uploadZoneStems" ondragover="onDragOver(event,'stems')" ondragleave="onDragLeave('stems')" ondrop="onDrop(event,'stems')">
       <input type="file" accept="audio/*" id="fileStems" onchange="onFileChange('stems')">
@@ -150,128 +157,121 @@
     <!-- ── MÚSICA COMPLETA ────────────────────────────────────────────────── -->
     <div id="insight-full">
       <div class="card">
-        <div class="card-title">Análise com música completa</div>
-        <div class="card-desc">Faça upload de uma música com voz <strong>e</strong> instrumentos. A IA detecta os acordes e o painel atualiza em tempo real conforme você ouve.
-          <br><small style="color:var(--muted);margin-top:4px;display:block">⚠ Os símbolos de acorde (D#, G#m) não contêm informação de oitava — as notas MIDI sugeridas são calculadas para o range típico de backing vocal (C3–C6).</small>
-        </div>
+        <div class="card-title">Música completa → voz isolada → acordes que combinam</div>
+        <div class="card-desc">A IA é usada <strong>só para isolar a voz</strong>. Depois, o detector de pitch do Tone ID analisa essa voz no seu navegador e sugere acordes que se encaixam nas notas cantadas.</div>
       </div>
       <div class="upload-zone" id="uploadZoneFull" ondragover="onDragOver(event,'full')" ondragleave="onDragLeave('full')" ondrop="onDrop(event,'full')">
         <input type="file" accept="audio/*" id="fileFull" onchange="onFileChange('full')">
         <div class="upload-icon">🎶</div>
         <div class="upload-title">Arraste a música completa ou clique para selecionar</div>
-        <div class="upload-sub">MP3, WAV, M4A, OGG — até 50MB</div>
+        <div class="upload-sub">MP3, WAV, M4A, OGG — até 50MB · usa 1 processamento da IA</div>
         <div class="file-selected" id="fileFullName"></div>
       </div>
       <div style="display:flex;gap:8px">
-        <button class="primary" id="btnProcessFull" onclick="processFull()" disabled>Analisar</button>
-        <button id="btnResetFull" onclick="resetFull()" style="display:none">Limpar</button>
+        <button class="primary" id="btnProcessFull" onclick="processFull()" disabled>Isolar voz e analisar</button>
+        <button id="btnResetFull" onclick="resetInsight()" style="display:none">Limpar</button>
       </div>
       <div class="error-msg" id="errorFull"></div>
       <div class="progress-wrap" id="progressFull">
         <div class="progress-bar-bg"><div class="progress-bar" id="progressBarFull"></div></div>
         <div class="progress-label" id="progressLabelFull">Enviando arquivo...</div>
       </div>
-      <div id="fullResult" style="display:none;margin-top:16px">
-        <div class="card">
-          <div class="sec-label" style="margin-bottom:10px">Player</div>
-          <div class="sync-player">
-            <audio id="fullAudio"></audio>
-            <div class="player-row">
-              <button class="player-btn" id="fullPlayBtn" onclick="togglePlay('fullAudio','fullPlayBtn')">▶</button>
-              <span class="player-time" id="fullTimeDisplay">0:00 / 0:00</span>
-              <input type="range" class="player-seek" id="fullSeek" value="0" min="0" step="0.1" oninput="seekAudio('fullAudio','fullSeek',onFullUpdate)">
-            </div>
-          </div>
-          <div class="sec-label" style="margin-top:14px;margin-bottom:6px">Acordes detectados — clique para pular</div>
-          <div class="chord-timeline-wrap">
-            <div id="chordTimeline"></div>
-            <div class="tl-cursor" id="tlCursor" style="left:0"></div>
-          </div>
-        </div>
-        <div class="live-grid">
-          <div class="live-card">
-            <div class="live-label">Acorde atual</div>
-            <div class="live-name" id="chordNowName">—</div>
-            <div class="live-sub" id="chordNowComplex"></div>
-            <div class="live-accent" id="chordNowBass"></div>
-          </div>
-          <div class="live-card">
-            <div class="midi-live-label">Notas MIDI sugeridas</div>
-            <div id="midiFullPanel"><span style="font-size:12px;color:var(--muted)">Dê play para ver as sugestões</span></div>
-          </div>
-        </div>
-        <div class="tips-panel">
-          <div class="tips-label">Dicas para este acorde</div>
-          <div id="tipsFullPanel"><span style="font-size:12px;color:var(--muted)">As dicas aparecem conforme a música toca</span></div>
-        </div>
+      <div class="card fallback" id="fullFallback">
+        <div class="card-title">✔ Voz isolada pronta — falta só um passo</div>
+        <div class="card-desc">O navegador não deixou ler a voz isolada diretamente (restrição de segurança do link). Baixe o arquivo e selecione-o abaixo — a análise é feita aqui no seu computador e <strong>não gasta mais créditos</strong>.</div>
+        <a class="btn-link" id="fallbackLink" href="#" target="_blank" rel="noopener" download="voz-isolada.wav">⬇ Baixar voz isolada</a>
+        <input type="file" accept="audio/*" id="fallbackFile" onchange="onFallbackFile()">
       </div>
     </div>
 
     <!-- ── VOZ SOLO ───────────────────────────────────────────────────────── -->
     <div id="insight-vocal" style="display:none">
       <div class="card">
-        <div class="card-title">Análise de voz solo</div>
-        <div class="card-desc">Faça upload de uma gravação só com sua voz. A IA mapeia cada nota cantada e o painel abaixo atualiza em tempo real, mostrando harmonias sugeridas para cada nota.</div>
+        <div class="card-title">Voz solo (grátis)</div>
+        <div class="card-desc">Já tem uma gravação só com voz — ou uma voz isolada que você baixou? Envie aqui: tudo é analisado no seu navegador, sem usar a IA.</div>
       </div>
       <div class="upload-zone" id="uploadZoneVocal" ondragover="onDragOver(event,'vocal')" ondragleave="onDragLeave('vocal')" ondrop="onDrop(event,'vocal')">
         <input type="file" accept="audio/*" id="fileVocal" onchange="onFileChange('vocal')">
         <div class="upload-icon">🎤</div>
         <div class="upload-title">Arraste sua gravação vocal ou clique para selecionar</div>
-        <div class="upload-sub">MP3, WAV, M4A, OGG — até 50MB</div>
+        <div class="upload-sub">MP3, WAV, M4A, OGG</div>
         <div class="file-selected" id="fileVocalName"></div>
       </div>
       <div style="display:flex;gap:8px">
         <button class="primary-blue" id="btnProcessVocal" onclick="processVocal()" disabled>Analisar voz</button>
-        <button id="btnResetVocal" onclick="resetVocal()" style="display:none">Limpar</button>
+        <button id="btnResetVocal" onclick="resetInsight()" style="display:none">Limpar</button>
       </div>
       <div class="error-msg" id="errorVocal"></div>
       <div class="progress-wrap" id="progressVocal">
         <div class="progress-bar-bg"><div class="progress-bar" id="progressBarVocal" style="background:var(--blue)"></div></div>
-        <div class="progress-label" id="progressLabelVocal">Enviando arquivo...</div>
+        <div class="progress-label" id="progressLabelVocal">Lendo arquivo...</div>
+      </div>
+    </div>
+
+    <!-- ── ANÁLISE (compartilhada) ─────────────────────────────────────────── -->
+    <div id="analysisView" style="display:none;margin-top:16px">
+      <div class="disclaimer">São <strong>sugestões baseadas em teoria musical</strong>: acordes que combinam com as notas cantadas naquele trecho. Não são os acordes reais gravados na música — vários acordes podem servir para a mesma melodia, e a escolha é sua.</div>
+
+      <div class="card">
+        <div class="keybar">
+          <div class="key-title">Tom provável: <b id="keyName">—</b> <span id="keyRel"></span><span class="key-conf" id="keyConf"></span></div>
+          <label class="src-sel" style="display:flex">tom:
+            <select id="keySel" onchange="onKeyChange()"></select>
+          </label>
+        </div>
+        <div class="sec-label" style="margin-bottom:6px">Acordes do tom — clique para ouvir</div>
+        <div class="palette" id="palette"></div>
       </div>
 
-      <div id="vocalResult" style="display:none;margin-top:16px">
-        <!-- player + gráfico (igual ao de acordes) -->
-        <div class="card">
-          <div class="sec-label" style="margin-bottom:10px">Player</div>
-          <div class="sync-player">
-            <audio id="vocalAudio"></audio>
-            <div class="player-row">
-              <button class="player-btn" id="vocalPlayBtn" onclick="togglePlay('vocalAudio','vocalPlayBtn')">▶</button>
-              <span class="player-time" id="vocalTimeDisplay">0:00 / 0:00</span>
-              <input type="range" class="player-seek" id="vocalSeek" value="0" min="0" step="0.01" oninput="seekAudio('vocalAudio','vocalSeek',onVocalUpdate)">
-            </div>
-          </div>
-          <div class="sec-label" style="margin-top:14px;margin-bottom:6px">Notas detectadas ao longo do tempo</div>
-          <div class="note-timeline-wrap">
-            <canvas id="noteChart" role="img" aria-label="Notas detectadas"></canvas>
-          </div>
-        </div>
-
-        <!-- painel live — IGUAL ao de acordes -->
-        <div class="live-grid">
-          <div class="live-card">
-            <div class="live-label">Nota atual</div>
-            <div class="live-name" id="noteNowName">—</div>
-            <div class="live-sub" id="noteNowDetail"></div>
-          </div>
-          <div class="live-card">
-            <div class="midi-live-label">Harmonias sugeridas</div>
-            <div id="midiVocalPanel"><span style="font-size:12px;color:var(--muted)">Dê play para ver as harmonias</span></div>
+      <div class="card">
+        <div class="sec-label" style="margin-bottom:10px">Player</div>
+        <div class="sync-player">
+          <audio id="mainAudio" preload="auto"></audio>
+          <div class="player-row">
+            <button class="player-btn" id="playBtn" onclick="togglePlay()">▶</button>
+            <span class="player-time" id="timeDisplay">0:00 / 0:00</span>
+            <input type="range" class="player-seek" id="seek" value="0" min="0" max="1" step="0.01" oninput="onSeekInput()">
+            <label class="src-sel" id="srcSelWrap">ouvir:
+              <select id="srcSel" onchange="onSrcChange()">
+                <option value="orig">música original</option>
+                <option value="iso">voz isolada</option>
+              </select>
+            </label>
           </div>
         </div>
 
-        <!-- dica contextual -->
-        <div class="tips-panel">
-          <div class="tips-label">Dica para esta nota</div>
-          <div id="tipsVocalPanel"><span style="font-size:12px;color:var(--muted)">As dicas aparecem conforme a voz toca</span></div>
-        </div>
+        <div class="sec-label" style="margin-bottom:6px">Notas cantadas ao longo do tempo — clique para pular</div>
+        <div class="note-timeline-wrap"><canvas id="noteChart" role="img" aria-label="Notas detectadas na voz ao longo do tempo"></canvas></div>
 
-        <!-- análise geral -->
-        <div class="card">
-          <div class="sec-label" style="margin-bottom:12px">Análise geral da voz</div>
-          <div id="vocalAnalysis"><div class="empty-state"><span class="icon">🎤</span>A análise vai aparecer aqui.</div></div>
+        <div class="tl-head">
+          <div class="sec-label">Acorde sugerido por trecho</div>
+          <label class="src-sel" style="display:flex">trechos de
+            <select id="winSel" onchange="rebuildTimeline()">
+              <option value="1.5">1,5 s</option><option value="2" selected>2 s</option><option value="3">3 s</option><option value="4">4 s</option>
+            </select>
+          </label>
         </div>
+        <div class="chord-timeline-wrap">
+          <div id="chordTimeline"></div>
+          <div class="tl-cursor" id="tlCursor" style="left:0"></div>
+        </div>
+      </div>
+
+      <div class="live-grid">
+        <div class="live-card">
+          <div class="live-label">Nota cantada agora</div>
+          <div class="live-name" id="noteNowName">—</div>
+          <div class="live-sub" id="noteNowDetail"></div>
+        </div>
+        <div class="live-card">
+          <div class="live-label">Acordes que combinam agora</div>
+          <div id="candPanel"><span class="muted-note">Dê play para ver as sugestões.</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-label" style="margin-bottom:12px">Extensão da voz nesta música</div>
+        <div class="range-badges" id="rangeBadges"></div>
       </div>
     </div>
   </div>
@@ -279,39 +279,36 @@
 
 <script>
 // ══════════════════════════════════════════════════════════════════════════════
-// CONSTANTES E UTILITÁRIOS
+// UTILITÁRIOS
 // ══════════════════════════════════════════════════════════════════════════════
-const CHROM  = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-const NI     = Object.fromEntries(CHROM.map((n,i)=>[n,i]));
-const CHORD_COLORS = {'C':'#3ecfaa','C#':'#30b896','D':'#5b9cf6','D#':'#4a8be0','E':'#a78bfa','F':'#e09940','F#':'#d4892e','G':'#e8614a','G#':'#d44f38','A':'#f472b6','A#':'#e05ea8','B':'#8b5cf6'};
+const CHORD_COLORS = {'0':'#3ecfaa','1':'#30b896','2':'#5b9cf6','3':'#4a8be0','4':'#a78bfa','5':'#e09940','6':'#d4892e','7':'#e8614a','8':'#d44f38','9':'#f472b6','10':'#e05ea8','11':'#8b5cf6'};
+const CHROM = ToneAnalysis.CHROM;
 
-function fmtTime(s){ return Math.floor(s/60)+':'+(Math.floor(s%60)+'').padStart(2,'0'); }
+function fmtTime(s){ s=Math.max(0,s||0); return Math.floor(s/60)+':'+(Math.floor(s%60)+'').padStart(2,'0'); }
 function cap(s)    { return s[0].toUpperCase()+s.slice(1); }
-function midiName(m){ return m>=0&&m<=127 ? CHROM[((m%12)+12)%12]+(Math.floor(m/12)-1) : null; }
-function midiHz(m)  { return +(440*Math.pow(2,(m-69)/12)).toFixed(1); }
-function hexRgb(h)  { return parseInt(h.slice(1,3),16)+','+parseInt(h.slice(3,5),16)+','+parseInt(h.slice(5,7),16); }
+function hexRgb(h) { return parseInt(h.slice(1,3),16)+','+parseInt(h.slice(3,5),16)+','+parseInt(h.slice(5,7),16); }
+function $(id)     { return document.getElementById(id); }
 
 function switchMode(mode){
-  ['stems','insight'].forEach(m=>{ document.getElementById('mode-'+m).style.display=m===mode?'':'none'; document.getElementById('tab-'+m).classList.toggle('active',m===mode); });
+  ['stems','insight'].forEach(m=>{ $('mode-'+m).style.display=m===mode?'':'none'; $('tab-'+m).classList.toggle('active',m===mode); });
 }
 function switchInsight(sub){
-  ['full','vocal'].forEach(s=>{ document.getElementById('insight-'+s).style.display=s===sub?'':'none'; document.getElementById('itab-'+s).classList.toggle('active',s===sub); });
+  ['full','vocal'].forEach(s=>{ $('insight-'+s).style.display=s===sub?'':'none'; $('itab-'+s).classList.toggle('active',s===sub); });
 }
-function showError(id,msg){ var el=document.getElementById(id); el.textContent=msg; el.style.display='block'; }
-function hideError(id)     { document.getElementById(id).style.display='none'; }
-function setProgress(p,pct,lbl){ document.getElementById('progress'+p).style.display='block'; document.getElementById('progressBar'+p).style.width=pct+'%'; document.getElementById('progressLabel'+p).textContent=lbl; }
-function hideProgress(p)   { document.getElementById('progress'+p).style.display='none'; }
+function showError(id,msg){ var el=$(id); el.textContent=msg; el.style.display='block'; }
+function hideError(id)     { $(id).style.display='none'; }
+function setProgress(p,pct,lbl){ $('progress'+p).style.display='block'; $('progressBar'+p).style.width=Math.round(pct)+'%'; $('progressLabel'+p).textContent=lbl; }
+function hideProgress(p)   { $('progress'+p).style.display='none'; }
 
 // ── upload / drag ─────────────────────────────────────────────────────────────
-function onDragOver(e,m){ e.preventDefault(); document.getElementById('uploadZone'+cap(m)).classList.add('dragover'); }
-function onDragLeave(m) { document.getElementById('uploadZone'+cap(m)).classList.remove('dragover'); }
+function onDragOver(e,m){ e.preventDefault(); $('uploadZone'+cap(m)).classList.add('dragover'); }
+function onDragLeave(m) { $('uploadZone'+cap(m)).classList.remove('dragover'); }
 function onDrop(e,m)    { e.preventDefault(); onDragLeave(m); var f=e.dataTransfer.files[0]; if(f) assignFile(m,f); }
 var FILES={stems:null,full:null,vocal:null};
-function onFileChange(m){ var f=document.getElementById('file'+cap(m)).files[0]; if(f) assignFile(m,f); }
+function onFileChange(m){ var f=$('file'+cap(m)).files[0]; if(f) assignFile(m,f); }
 function assignFile(m,f){
-  FILES[m]=f; document.getElementById('file'+cap(m)+'Name').textContent=f.name;
-  var btn=m==='vocal'?'btnProcessVocal':m==='full'?'btnProcessFull':'btnProcessStems';
-  document.getElementById(btn).disabled=false;
+  FILES[m]=f; $('file'+cap(m)+'Name').textContent=f.name;
+  $('btnProcess'+cap(m)).disabled=false;
 }
 async function uploadFile(f,p){
   setProgress(p,10,'Solicitando URL...');
@@ -323,28 +320,20 @@ async function uploadFile(f,p){
   setProgress(p,50,'Arquivo enviado...');
   return downloadUrl;
 }
-function pollJob(id,p,cb){
-  var n=0, iv=setInterval(async function(){
-    n++;
+// onOk(result) roda quando o job termina; onFail(msg) em qualquer falha (reabilita botões etc.)
+function pollJob(id,p,onOk,onFail){
+  var n=0, busy=false;
+  var iv=setInterval(async function(){
+    if(busy) return; busy=true; n++;
     try{
-      var d=await(await fetch('/api/status?id='+id)).json();
-      setProgress(p,Math.min(90,55+n*.6),'Processando na IA... ('+d.status+')');
-      if(d.status==='SUCCEEDED'){ clearInterval(iv); setProgress(p,100,'Concluído!'); setTimeout(()=>hideProgress(p),800); cb(d.result); }
-      else if(d.status==='FAILED'){ clearInterval(iv); hideProgress(p); showError('error'+p,'Job falhou.'); }
-    }catch(e){ clearInterval(iv); hideProgress(p); showError('error'+p,e.message); }
+      var d=await(await fetch('/api/status?id='+encodeURIComponent(id))).json();
+      setProgress(p,Math.min(88,55+n*.6),'Processando na IA... ('+d.status+')');
+      if(d.status==='SUCCEEDED'){ clearInterval(iv); await onOk(d.result||{}); }
+      else if(d.status==='FAILED'){ clearInterval(iv); hideProgress(p); onFail('O processamento na IA falhou.'); }
+      else if(n>150){ clearInterval(iv); hideProgress(p); onFail('A IA demorou demais. Tente novamente.'); }
+    }catch(e){ clearInterval(iv); hideProgress(p); onFail(e.message||String(e)); }
+    busy=false;
   },5000);
-}
-
-// ── player genérico ───────────────────────────────────────────────────────────
-var PLAYING=null;
-function togglePlay(audioId,btnId){
-  var a=document.getElementById(audioId),b=document.getElementById(btnId);
-  if(PLAYING&&PLAYING!==a){ PLAYING.pause(); document.querySelectorAll('.player-btn').forEach(x=>x.textContent='▶'); }
-  if(a.paused){ a.play(); b.textContent='⏸'; PLAYING=a; a.onended=()=>b.textContent='▶'; }
-  else{ a.pause(); b.textContent='▶'; }
-}
-function seekAudio(audioId,seekId,updateFn){
-  var a=document.getElementById(audioId); a.currentTime=parseFloat(document.getElementById(seekId).value); updateFn();
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -353,15 +342,18 @@ function seekAudio(audioId,seekId,updateFn){
 var SM={vocals:{l:'Voz',c:'#3ecfaa'},drums:{l:'Bateria',c:'#e8614a'},bass:{l:'Baixo',c:'#5b9cf6'},other:{l:'Outros',c:'#e09940'},accompaniment:{l:'Acompanham.',c:'#a78bfa'},accompaniments:{l:'Acompanham.',c:'#a78bfa'}};
 async function processStems(){
   var f=FILES.stems; if(!f) return;
-  hideError('errorStems'); document.getElementById('btnProcessStems').disabled=true; document.getElementById('stemsResult').style.display='none';
+  hideError('errorStems'); $('btnProcessStems').disabled=true; $('stemsResult').style.display='none';
   try{
     var url=await uploadFile(f,'Stems');
     var r=await fetch('/api/job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Tone-ID stems',workflow:'music-ai/stems-vocals-accompaniment',inputUrl:url})});
-    var {id}=await r.json(); pollJob(id,'Stems',renderStems);
-  }catch(e){ hideProgress('Stems'); showError('errorStems',e.message); document.getElementById('btnProcessStems').disabled=false; }
+    if(!r.ok) throw new Error('Falha ao criar o job.');
+    var {id}=await r.json();
+    pollJob(id,'Stems',function(res){ setProgress('Stems',100,'Concluído!'); setTimeout(()=>hideProgress('Stems'),800); renderStems(res); },
+      function(msg){ showError('errorStems',msg); $('btnProcessStems').disabled=false; });
+  }catch(e){ hideProgress('Stems'); showError('errorStems',e.message); $('btnProcessStems').disabled=false; }
 }
 function renderStems(result){
-  var g=document.getElementById('stemsGrid'); g.innerHTML='';
+  var g=$('stemsGrid'); g.innerHTML='';
   Object.keys(result).forEach(k=>{
     var url=result[k],m=SM[k]||{l:k,c:'#7d8590'};
     var d=document.createElement('div'); d.className='stem-card';
@@ -372,205 +364,309 @@ function renderStems(result){
       +'<audio id="sa_'+k+'" src="'+url+'" preload="none"></audio>';
     g.appendChild(d);
   });
-  document.getElementById('stemsResult').style.display='block'; document.getElementById('btnResetStems').style.display='inline-block';
+  $('stemsResult').style.display='block'; $('btnResetStems').style.display='inline-block';
+  $('btnProcessStems').disabled=false;
 }
 var STEM_PLAYING=null;
 function toggleStemPlay(aId,bId){
-  var a=document.getElementById(aId),b=document.getElementById(bId);
+  var a=$(aId),b=$(bId);
   if(STEM_PLAYING&&STEM_PLAYING!==a){ STEM_PLAYING.pause(); document.querySelectorAll('.btn-play.playing').forEach(x=>{x.textContent='▶';x.classList.remove('playing');}); }
   if(a.paused){ a.play(); b.textContent='⏸'; b.classList.add('playing'); STEM_PLAYING=a; a.onended=()=>{b.textContent='▶';b.classList.remove('playing');}; }
   else{ a.pause(); b.textContent='▶'; b.classList.remove('playing'); }
 }
 function resetStems(){
-  FILES.stems=null; document.getElementById('fileStemsName').textContent=''; document.getElementById('fileStems').value='';
-  document.getElementById('btnProcessStems').disabled=true; document.getElementById('btnResetStems').style.display='none';
-  document.getElementById('stemsResult').style.display='none'; document.getElementById('stemsGrid').innerHTML=''; hideError('errorStems');
+  FILES.stems=null; $('fileStemsName').textContent=''; $('fileStems').value='';
+  $('btnProcessStems').disabled=true; $('btnResetStems').style.display='none';
+  $('stemsResult').style.display='none'; $('stemsGrid').innerHTML=''; hideError('errorStems');
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// INSIGHT — MÚSICA COMPLETA
+// INSIGHT — ENTRADAS
 // ══════════════════════════════════════════════════════════════════════════════
-var FULL_SEGS=[], FULL_DUR=0, FULL_LAST=-1;
+var VOCALS_URL=null;
+
+// Música completa: 1 job na IA (só stems) → pega a voz → análise local
 async function processFull(){
   var f=FILES.full; if(!f) return;
-  hideError('errorFull'); document.getElementById('btnProcessFull').disabled=true; document.getElementById('fullResult').style.display='none';
+  hideError('errorFull'); $('btnProcessFull').disabled=true; $('fullFallback').style.display='none'; hideAnalysis();
   try{
     var url=await uploadFile(f,'Full');
-    setProgress('Full',55,'Detectando acordes compasso a compasso...');
-    var r=await fetch('/api/insight',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({inputUrl:url})});
-    if(!r.ok){ var e=await r.json(); throw new Error(e.error||'Erro no servidor'); }
-    var data=await r.json(); hideProgress('Full');
-    FULL_SEGS=data.segments||[];
-    var a=document.getElementById('fullAudio');
-    a.src=URL.createObjectURL(f);
-    a.onloadedmetadata=()=>{ FULL_DUR=a.duration; document.getElementById('fullSeek').max=FULL_DUR; document.getElementById('fullTimeDisplay').textContent=fmtTime(0)+' / '+fmtTime(FULL_DUR); buildChordTimeline(); };
-    a.ontimeupdate=onFullUpdate; a.onended=()=>document.getElementById('fullPlayBtn').textContent='▶';
-    document.getElementById('fullResult').style.display='block'; document.getElementById('btnResetFull').style.display='inline-block';
-  }catch(e){ hideProgress('Full'); showError('errorFull',e.message); document.getElementById('btnProcessFull').disabled=false; }
+    setProgress('Full',52,'Isolando a voz na IA...');
+    var r=await fetch('/api/job',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Tone-ID voz isolada',workflow:'music-ai/stems-vocals-accompaniment',inputUrl:url})});
+    if(!r.ok) throw new Error('Falha ao criar o job na IA.');
+    var {id}=await r.json();
+    pollJob(id,'Full',onVocalsReady,function(msg){ showError('errorFull',msg); $('btnProcessFull').disabled=false; });
+  }catch(e){ hideProgress('Full'); showError('errorFull',e.message); $('btnProcessFull').disabled=false; }
 }
-function buildChordTimeline(){
-  var tl=document.getElementById('chordTimeline'); tl.innerHTML='';
-  FULL_SEGS.forEach((seg,i)=>{
-    var el=document.createElement('div'); el.className='chord-seg'+(seg.noChord?' ':'');
-    el.id='cs_'+i; el.style.left=(seg.start/FULL_DUR*100).toFixed(3)+'%'; el.style.width=((seg.end-seg.start)/FULL_DUR*100).toFixed(3)+'%';
-    if(!seg.noChord&&seg.root){ var c=CHORD_COLORS[seg.root]||'#7d8590'; el.style.background='rgba('+hexRgb(c)+',.25)'; el.style.color=c; }
-    el.textContent=seg.noChord?'':seg.chord||''; el.title=(seg.complex||seg.chord||'')+(seg.bass?' / '+seg.bass:'')+' ('+fmtTime(seg.start)+'–'+fmtTime(seg.end)+')';
-    el.onclick=()=>{ document.getElementById('fullAudio').currentTime=seg.start; onFullUpdate(); };
-    tl.appendChild(el);
-  });
-}
-function onFullUpdate(){
-  var a=document.getElementById('fullAudio'), t=a.currentTime, dur=a.duration||FULL_DUR||1;
-  document.getElementById('fullSeek').value=t; document.getElementById('fullTimeDisplay').textContent=fmtTime(t)+' / '+fmtTime(dur);
-  document.getElementById('tlCursor').style.left=(t/dur*100).toFixed(3)+'%';
-  var idx=FULL_SEGS.findIndex(s=>t>=s.start&&t<s.end); if(idx===-1) idx=FULL_SEGS.length-1;
-  if(idx!==FULL_LAST){
-    FULL_LAST=idx;
-    document.querySelectorAll('.chord-seg.active-seg').forEach(el=>el.classList.remove('active-seg'));
-    var el=document.getElementById('cs_'+idx); if(el) el.classList.add('active-seg');
-    updateFullPanel(FULL_SEGS[idx]);
+async function onVocalsReady(result){
+  var key=result.vocals ? 'vocals' : Object.keys(result).find(k=>/voc/i.test(k));
+  VOCALS_URL=key?result[key]:null;
+  if(!VOCALS_URL){ hideProgress('Full'); showError('errorFull','A IA não devolveu a faixa de voz (faixas recebidas: '+Object.keys(result).join(', ')+').'); $('btnProcessFull').disabled=false; return; }
+  var blob=null;
+  try{
+    setProgress('Full',90,'Baixando a voz isolada...');
+    var r=await fetch(VOCALS_URL); if(!r.ok) throw new Error('HTTP '+r.status);
+    blob=await r.blob();
+  }catch(e){
+    // Provável bloqueio de CORS — mostra o caminho manual (não gasta créditos)
+    hideProgress('Full'); $('fallbackLink').href=VOCALS_URL; $('fullFallback').style.display='block'; $('btnProcessFull').disabled=false; return;
   }
+  try{ await runAnalysis(blob,{prefix:'Full',base:92,orig:FILES.full,iso:blob}); }
+  catch(e){ hideProgress('Full'); showError('errorFull',e.message); $('btnProcessFull').disabled=false; }
 }
-function updateFullPanel(seg){
-  if(!seg) return;
-  document.getElementById('chordNowName').textContent    = seg.chord||'—';
-  document.getElementById('chordNowComplex').textContent = seg.complex&&seg.complex!==seg.chord?seg.complex:'';
-  document.getElementById('chordNowBass').textContent    = seg.bass?'/ '+seg.bass+' no baixo':'';
-  var mp=document.getElementById('midiFullPanel');
-  if(seg.noChord||!seg.midi){ mp.innerHTML='<span style="font-size:12px;color:var(--muted)">Sem acorde detectado</span>'; }
-  else{
-    var h='';
-    [{k:'root',l:'Fundamental',c:'root'},{k:'harmony',l:'Harmonia',c:'har'},{k:'color',l:'Cor',c:'col'}].forEach(g=>{
-      var notes=seg.midi[g.k]||[]; if(!notes.length) return;
-      h+='<div class="midi-group-lbl">'+g.l+'</div><div class="midi-row">'+notes.map(n=>'<span class="mn '+g.c+'">'+n+'</span>').join('')+'</div>';
-    });
-    mp.innerHTML=h;
-  }
-  var tp=document.getElementById('tipsFullPanel');
-  tp.innerHTML=(!seg.tips||!seg.tips.length)?'<span style="font-size:12px;color:var(--muted)">Sem dicas</span>':seg.tips.map(t=>'<div class="tip-item">'+t+'</div>').join('');
+async function onFallbackFile(){
+  var f=$('fallbackFile').files[0]; if(!f) return;
+  hideError('errorFull');
+  try{ await runAnalysis(f,{prefix:'Full',base:5,orig:FILES.full,iso:f}); $('fullFallback').style.display='none'; }
+  catch(e){ hideProgress('Full'); showError('errorFull',e.message); }
 }
-function resetFull(){
-  var a=document.getElementById('fullAudio'); a.pause(); a.src='';
-  FILES.full=null; FULL_SEGS=[]; FULL_LAST=-1;
-  document.getElementById('fileFullName').textContent=''; document.getElementById('fileFull').value='';
-  document.getElementById('btnProcessFull').disabled=true; document.getElementById('btnResetFull').style.display='none';
-  document.getElementById('fullResult').style.display='none'; document.getElementById('fullPlayBtn').textContent='▶'; hideError('errorFull');
-}
-
-// ══════════════════════════════════════════════════════════════════════════════
-// INSIGHT — VOZ SOLO
-// ══════════════════════════════════════════════════════════════════════════════
-var VOCAL_EVENTS=[], VOCAL_SAMPLE=[], NOTE_CHART=null, VOCAL_LAST='';
-
-// Plugin cursor vertical para Chart.js
-var cursorPlugin={ id:'cursor', afterDraw(chart){
-  if(chart.vx==null) return;
-  var ctx=chart.ctx, y=chart.scales.y;
-  ctx.save(); ctx.beginPath(); ctx.moveTo(chart.vx,y.top); ctx.lineTo(chart.vx,y.bottom);
-  ctx.lineWidth=1.5; ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.stroke(); ctx.restore();
-}};
-
+// Voz solo: tudo local
 async function processVocal(){
   var f=FILES.vocal; if(!f) return;
-  hideError('errorVocal'); document.getElementById('btnProcessVocal').disabled=true; document.getElementById('vocalResult').style.display='none';
-  try{
-    var url=await uploadFile(f,'Vocal');
-    setProgress('Vocal',55,'Mapeando notas da voz...');
-    var r=await fetch('/api/vocal-insight',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({inputUrl:url})});
-    if(!r.ok){ var e=await r.json(); throw new Error(e.error||'Erro no servidor'); }
-    var data=await r.json(); hideProgress('Vocal');
-    VOCAL_EVENTS=data.noteEvents||[];
-    var a=document.getElementById('vocalAudio');
-    a.src=URL.createObjectURL(f);
-    a.onloadedmetadata=()=>{ document.getElementById('vocalSeek').max=a.duration; document.getElementById('vocalTimeDisplay').textContent=fmtTime(0)+' / '+fmtTime(a.duration); };
-    a.ontimeupdate=onVocalUpdate; a.onended=()=>document.getElementById('vocalPlayBtn').textContent='▶';
-    buildNoteChart(VOCAL_EVENTS);
-    renderVocalAnalysis(data);
-    document.getElementById('vocalResult').style.display='block'; document.getElementById('btnResetVocal').style.display='inline-block';
-  }catch(e){ hideProgress('Vocal'); showError('errorVocal',e.message); document.getElementById('btnProcessVocal').disabled=false; }
+  hideError('errorVocal'); $('btnProcessVocal').disabled=true; hideAnalysis();
+  try{ await runAnalysis(f,{prefix:'Vocal',base:5,orig:f,iso:null}); }
+  catch(e){ hideProgress('Vocal'); showError('errorVocal',e.message); $('btnProcessVocal').disabled=false; }
 }
 
-function buildNoteChart(events){
-  if(NOTE_CHART){ NOTE_CHART.destroy(); NOTE_CHART=null; }
-  if(!events.length) return;
-  var step=Math.max(1,Math.floor(events.length/400));
-  VOCAL_SAMPLE=events.filter((_,i)=>i%step===0);
-  NOTE_CHART=new Chart(document.getElementById('noteChart'),{
+// ══════════════════════════════════════════════════════════════════════════════
+// INSIGHT — ANÁLISE LOCAL
+// ══════════════════════════════════════════════════════════════════════════════
+var AN={events:[],duration:0,key:null,autoKey:null,urls:{orig:null,iso:null}};
+var CHART=null, TL_SEGS=[], TL_LAST=-1, LIVE_SIG='', LIVE_CANDS=[], PAL=[], AC=null, RAF=0, LAST_T=-1;
+
+function mixMono(ab){
+  var n=ab.length, ch=ab.numberOfChannels;
+  if(ch===1) return ab.getChannelData(0);
+  var out=new Float32Array(n);
+  for(var c=0;c<ch;c++){ var d=ab.getChannelData(c); for(var i=0;i<n;i++) out[i]+=d[i]/ch; }
+  return out;
+}
+
+async function runAnalysis(blob,o){
+  var p=o.prefix;
+  setProgress(p,o.base,'Decodificando áudio...');
+  var buf=await blob.arrayBuffer(), ctx=new (window.AudioContext||window.webkitAudioContext)(), ab;
+  try{ ab=await ctx.decodeAudioData(buf); }
+  catch(e){ throw new Error('Não consegui ler esse arquivo de áudio.'); }
+  finally{ if(ctx.close) ctx.close(); }
+  var mono=mixMono(ab);
+  var res=await ToneAnalysis.analyzeSamples(mono,ab.sampleRate,{},function(pr){
+    setProgress(p,o.base+(100-o.base)*pr,'Detectando as notas cantadas... '+Math.round(pr*100)+'%');
+  });
+  buf=null;
+  if(res.events.length<20) throw new Error('Quase nenhuma nota foi detectada. Verifique se o arquivo tem voz clara (sem muito ruído ou instrumentos por cima).');
+  setProgress(p,100,'Pronto!'); setTimeout(()=>hideProgress(p),600);
+  showAnalysis(res,o);
+}
+
+function hideAnalysis(){
+  var a=$('mainAudio'); a.pause(); cancelAnimationFrame(RAF);
+  $('analysisView').style.display='none'; $('playBtn').textContent='▶';
+  if(CHART){ CHART.destroy(); CHART=null; }
+}
+
+function showAnalysis(res,o){
+  AN.events=res.events; AN.duration=res.duration;
+  ['orig','iso'].forEach(k=>{ if(AN.urls[k]) URL.revokeObjectURL(AN.urls[k]); AN[k==='orig'?'urls':'urls'][k]=o[k]?URL.createObjectURL(o[k]):null; });
+  var a=$('mainAudio'); a.src=AN.urls.orig||AN.urls.iso;
+  $('srcSel').value=AN.urls.orig?'orig':'iso';
+  $('srcSelWrap').style.display=(AN.urls.orig&&AN.urls.iso)?'flex':'none';
+  a.onloadedmetadata=function(){ $('seek').max=a.duration; onTick(true); };
+  a.onplay=function(){ $('playBtn').textContent='⏸'; loop(); };
+  a.onpause=function(){ $('playBtn').textContent='▶'; cancelAnimationFrame(RAF); onTick(true); };
+  a.onended=function(){ $('playBtn').textContent='▶'; cancelAnimationFrame(RAF); };
+  a.onseeked=function(){ onTick(true); };
+
+  var w=ToneAnalysis.pcWindow(res.events,0,Infinity).w;
+  AN.autoKey=ToneAnalysis.estimateKey(w); AN.key=AN.autoKey;
+  buildKeySelect();
+  renderKey();
+  buildChart();
+  rebuildTimeline();
+  renderRange();
+  LIVE_SIG=''; TL_LAST=-1;
+  $('noteNowName').textContent='—'; $('noteNowDetail').textContent='';
+  $('candPanel').innerHTML='<span class="muted-note">Dê play para ver as sugestões.</span>';
+  $('analysisView').style.display='block';
+  $('btnResetFull').style.display=$('btnResetVocal').style.display='inline-block';
+  $('btnProcessFull').disabled=!FILES.full; $('btnProcessVocal').disabled=!FILES.vocal;
+  $('analysisView').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+// ── tom ───────────────────────────────────────────────────────────────────────
+function buildKeySelect(){
+  var s=$('keySel'); s.innerHTML='<option value="auto">automático</option>';
+  ['major','minor'].forEach(m=>CHROM.forEach((n,i)=>{
+    var o=document.createElement('option'); o.value=i+':'+m; o.textContent=n+(m==='major'?' maior':' menor'); s.appendChild(o);
+  }));
+  s.value='auto';
+}
+function onKeyChange(){
+  var v=$('keySel').value;
+  if(v==='auto') AN.key=AN.autoKey;
+  else{ var p=v.split(':'); AN.key=ToneAnalysis.makeKey(+p[0],p[1],1); }
+  renderKey(); buildChart(); rebuildTimeline(); LIVE_SIG=''; onTick(true);
+}
+var PAL_IV={'':[0,4,7],'m':[0,3,7],'dim':[0,3,6]};
+function renderKey(){
+  var k=AN.key; if(!k){ $('keyName').textContent='—'; return; }
+  $('keyName').textContent=k.label;
+  $('keyRel').textContent='· relativa '+k.relative;
+  $('keyConf').textContent=($('keySel').value==='auto'&&k.r<0.5)?'baixa confiança — ajuste o tom se precisar':'';
+  PAL=ToneAnalysis.palette(k);
+  $('palette').innerHTML=PAL.map((c,i)=>'<button class="chip" onclick="playPal('+i+')"><span class="rn">'+c.numeral+'</span>'+c.name+'</button>').join('');
+}
+
+// ── gráfico ───────────────────────────────────────────────────────────────────
+var cursorPlugin={ id:'cursor', afterDraw(chart){
+  if(chart.curT==null) return;
+  var x=chart.scales.x, y=chart.scales.y, ctx=chart.ctx;
+  var a=Math.max(x.min,chart.curT-.9), b=Math.min(x.max,chart.curT+.9);
+  ctx.save();
+  ctx.fillStyle='rgba(62,207,170,.10)'; ctx.fillRect(x.getPixelForValue(a),y.top,x.getPixelForValue(b)-x.getPixelForValue(a),y.bottom-y.top);
+  var px=x.getPixelForValue(chart.curT);
+  ctx.beginPath(); ctx.moveTo(px,y.top); ctx.lineTo(px,y.bottom); ctx.lineWidth=1.5; ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.stroke();
+  ctx.restore();
+}};
+function buildChart(){
+  if(CHART){ CHART.destroy(); CHART=null; }
+  var ev=AN.events, dur=AN.duration; if(!ev.length) return;
+  var step=Math.max(1,Math.floor(ev.length/3000)), pts=[], prev=null;
+  for(var i=0;i<ev.length;i+=step){
+    var e=ev[i];
+    if(prev!=null && e.t-prev>Math.max(0.2,step*0.06)) pts.push({x:(prev+e.t)/2,y:NaN});
+    pts.push({x:e.t,y:e.f}); prev=e.t;
+  }
+  var lo=Math.floor(Math.min.apply(null,ev.map(e=>e.f)))-1, hi=Math.ceil(Math.max.apply(null,ev.map(e=>e.f)))+1;
+  var key=AN.key, natural={0:1,2:1,4:1,5:1,7:1,9:1,11:1};
+  CHART=new Chart($('noteChart'),{
     type:'line', plugins:[cursorPlugin],
-    data:{ labels:VOCAL_SAMPLE.map(e=>e.time), datasets:[{label:'Hz',data:VOCAL_SAMPLE.map(e=>e.hz),borderColor:'#5b9cf6',borderWidth:1.5,pointRadius:0,tension:0.3,fill:false,spanGaps:false}] },
+    data:{datasets:[{data:pts,parsing:false,borderColor:'#5b9cf6',borderWidth:1.6,pointRadius:0,tension:0,spanGaps:false}]},
     options:{
-      responsive:true, maintainAspectRatio:false, animation:false,
-      plugins:{ legend:{display:false}, tooltip:{callbacks:{label(ctx){ var ev=VOCAL_SAMPLE[ctx.dataIndex]; return (ev?ev.note+' — ':'')+ctx.parsed.y.toFixed(1)+' Hz'; }}} },
-      scales:{ x:{display:false}, y:{ticks:{color:'#7d8590',font:{size:11},callback:v=>v+'Hz'},grid:{color:'rgba(100,110,120,.12)'},border:{display:false}} }
+      responsive:true, maintainAspectRatio:false, animation:false, normalized:true,
+      events:[],
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{
+        x:{type:'linear',min:0,max:dur,display:false},
+        y:{min:lo,max:hi,
+          ticks:{stepSize:1,autoSkip:false,color:'#7d8590',font:{size:10,family:'DM Mono'},
+            callback:function(v){ var pc=((Math.round(v)%12)+12)%12; return natural[pc]?ToneAnalysis.midiName(v):''; }},
+          grid:{color:function(c){ var v=c.tick&&c.tick.value; if(v==null) return 'rgba(100,110,120,.1)'; var pc=((Math.round(v)%12)+12)%12; return key&&key.set[pc]?'rgba(62,207,170,.16)':'rgba(100,110,120,.07)'; }},
+          border:{display:false}}
+      }
     }
   });
+  CHART.curT=$('mainAudio').currentTime||0;
 }
-
-function onVocalUpdate(){
-  var a=document.getElementById('vocalAudio'), t=a.currentTime, dur=a.duration||1;
-  document.getElementById('vocalSeek').value=t; document.getElementById('vocalTimeDisplay').textContent=fmtTime(t)+' / '+fmtTime(dur);
-  // Move cursor no gráfico
-  if(NOTE_CHART&&VOCAL_SAMPLE.length){
-    var idx=0, best=Infinity;
-    for(var i=0;i<VOCAL_SAMPLE.length;i++){ var d=Math.abs(VOCAL_SAMPLE[i].time-t); if(d<best){best=d;idx=i;} }
-    var meta=NOTE_CHART.getDatasetMeta(0);
-    if(meta&&meta.data[idx]){ NOTE_CHART.vx=meta.data[idx].x; NOTE_CHART.update('none'); }
-  }
-  if(!VOCAL_EVENTS.length) return;
-  // Nota mais próxima
-  var closest=VOCAL_EVENTS.reduce((b,e)=>Math.abs(e.time-t)<Math.abs(b.time-t)?e:b, VOCAL_EVENTS[0]);
-  if(closest&&closest.note!==VOCAL_LAST){ VOCAL_LAST=closest.note; updateVocalPanel(closest); }
-}
-
-function updateVocalPanel(ev){
-  if(!ev||!ev.note) return;
-  document.getElementById('noteNowName').textContent  = ev.note;
-  document.getElementById('noteNowDetail').textContent= ev.hz+' Hz';
-  // Harmonias para esta nota
-  var midi=ev.midi||0;
-  var h='';
-  [{notes:[midiName(midi-12),midiName(midi+12)].filter(Boolean), l:'Uníssono / oitava', c:'root'},
-   {notes:[midiName(midi+3),midiName(midi+4)].filter(Boolean),   l:'Terças (menor / maior)', c:'har'},
-   {notes:[midiName(midi+7),midiName(midi+5)].filter(Boolean),   l:'Quinta / quarta', c:'col'}
-  ].forEach(g=>{
-    if(!g.notes.length) return;
-    h+='<div class="midi-group-lbl">'+g.l+'</div><div class="midi-row">'+g.notes.map(n=>'<span class="mn '+g.c+'">'+n+'</span>').join('')+'</div>';
+// clique no gráfico → pular
+document.addEventListener('DOMContentLoaded',function(){
+  $('noteChart').addEventListener('click',function(e){
+    if(!CHART) return;
+    var r=this.getBoundingClientRect(), t=CHART.scales.x.getValueForPixel(e.clientX-r.left);
+    if(t>=0) seekTo(Math.min(t,AN.duration));
   });
-  document.getElementById('midiVocalPanel').innerHTML=h||'<span style="font-size:12px;color:var(--muted)">—</span>';
-  // Dica contextual
-  var m3=midiName(midi+3)||'?', M3=midiName(midi+4)||'?', p5=midiName(midi+7)||'?', o8=midiName(midi+12)||'?', o8d=midiName(midi-12)||'?';
-  document.getElementById('tipsVocalPanel').innerHTML='<div class="tip-item">Você está em <strong>'+ev.note+'</strong> ('+ev.hz+' Hz). '
-    +'Tente <strong>'+m3+'</strong> (terça menor) ou <strong>'+M3+'</strong> (terça maior) para backing. '
-    +'Quinta perfeita: <strong>'+p5+'</strong>. Oitavas: <strong>'+o8+'</strong> acima / <strong>'+o8d+'</strong> abaixo.</div>';
+});
+
+// ── linha do tempo de acordes sugeridos ───────────────────────────────────────
+function rebuildTimeline(){
+  var tl=$('chordTimeline'); tl.innerHTML='';
+  if(!AN.events.length) return;
+  TL_SEGS=ToneAnalysis.buildTimeline(AN.events,AN.key,AN.duration,parseFloat($('winSel').value));
+  TL_SEGS.forEach((s,i)=>{
+    var el=document.createElement('div'); el.className='chord-seg'; el.id='cs_'+i;
+    el.style.left=(s.start/AN.duration*100).toFixed(3)+'%'; el.style.width=((s.end-s.start)/AN.duration*100).toFixed(3)+'%';
+    if(s.name){ var c=CHORD_COLORS[s.root]; el.style.background='rgba('+hexRgb(c)+',.25)'; el.style.color=c; el.textContent=s.name; }
+    el.title=(s.name||'sem voz')+' ('+fmtTime(s.start)+'–'+fmtTime(s.end)+')';
+    el.onclick=function(){ seekTo(s.start); };
+    tl.appendChild(el);
+  });
+  TL_LAST=-1;
 }
 
-function renderVocalAnalysis(data){
-  var el=document.getElementById('vocalAnalysis'); var h='';
-  if(data.range){
-    h+='<div class="range-badges">'
-      +'<div class="rb"><div class="rb-val">'+data.lowestNote+'</div><div class="rb-lbl">Mais grave</div></div>'
-      +'<div class="rb"><div class="rb-val">'+data.highestNote+'</div><div class="rb-lbl">Mais aguda</div></div>'
-      +'<div class="rb"><div class="rb-val">'+data.centerNote+'</div><div class="rb-lbl">Central</div></div>'
-      +'<div class="rb"><div class="rb-val">'+data.semitones+'</div><div class="rb-lbl">Semitons</div></div>'
-      +'</div>';
-  }
-  if(data.tecnicas&&data.tecnicas.length){
-    h+='<div class="technique-list">'+data.tecnicas.map(t=>'<div class="technique"><div class="technique-name">'+t.nome+'</div><div class="technique-desc">'+t.descricao+'</div></div>').join('')+'</div>';
-  }
-  el.innerHTML=h||'<div class="empty-state"><span class="icon">⚠️</span>Sem dados retornados.</div>';
+// ── extensão ──────────────────────────────────────────────────────────────────
+function renderRange(){
+  var r=ToneAnalysis.rangeStats(AN.events); if(!r){ $('rangeBadges').innerHTML=''; return; }
+  $('rangeBadges').innerHTML=[[r.lowName,'Mais grave'],[r.highName,'Mais aguda'],[r.centerName,'Central'],[r.semitones,'Semitons']]
+    .map(x=>'<div class="rb"><div class="rb-val">'+x[0]+'</div><div class="rb-lbl">'+x[1]+'</div></div>').join('');
 }
 
-function resetVocal(){
-  var a=document.getElementById('vocalAudio'); a.pause(); a.src='';
-  FILES.vocal=null; VOCAL_EVENTS=[]; VOCAL_SAMPLE=[]; VOCAL_LAST='';
-  document.getElementById('fileVocalName').textContent=''; document.getElementById('fileVocal').value='';
-  document.getElementById('btnProcessVocal').disabled=true; document.getElementById('btnResetVocal').style.display='none';
-  document.getElementById('vocalResult').style.display='none'; document.getElementById('vocalPlayBtn').textContent='▶';
-  document.getElementById('noteNowName').textContent='—'; document.getElementById('noteNowDetail').textContent='';
-  document.getElementById('midiVocalPanel').innerHTML='<span style="font-size:12px;color:var(--muted)">Dê play para ver as harmonias</span>';
-  document.getElementById('tipsVocalPanel').innerHTML='<span style="font-size:12px;color:var(--muted)">As dicas aparecem conforme a voz toca</span>';
-  if(NOTE_CHART){ NOTE_CHART.destroy(); NOTE_CHART=null; }
-  hideError('errorVocal');
+// ── player ────────────────────────────────────────────────────────────────────
+function togglePlay(){
+  var a=$('mainAudio'); if(!a.src) return;
+  if(a.paused) a.play(); else a.pause();
+}
+function seekTo(t){ var a=$('mainAudio'); a.currentTime=t; onTick(true); }
+function onSeekInput(){ seekTo(parseFloat($('seek').value)); }
+function onSrcChange(){
+  var a=$('mainAudio'), t=a.currentTime, was=!a.paused, which=$('srcSel').value;
+  if(!AN.urls[which]) return;
+  a.pause(); a.src=AN.urls[which];
+  a.addEventListener('loadedmetadata',function(){ a.currentTime=Math.min(t,a.duration||t); if(was) a.play(); },{once:true});
+}
+function loop(){ onTick(false); RAF=requestAnimationFrame(loop); }
+
+function onTick(force){
+  var a=$('mainAudio'), t=a.currentTime||0, dur=a.duration||AN.duration||1;
+  if(!force && t===LAST_T) return; LAST_T=t;
+  $('seek').value=t; $('timeDisplay').textContent=fmtTime(t)+' / '+fmtTime(dur);
+  $('tlCursor').style.left=Math.min(100,t/(AN.duration||dur)*100).toFixed(3)+'%';
+  if(CHART){ CHART.curT=t; CHART.draw(); }
+  var idx=TL_SEGS.findIndex(s=>t>=s.start&&t<s.end);
+  if(idx!==TL_LAST){
+    TL_LAST=idx;
+    document.querySelectorAll('.chord-seg.active-seg').forEach(el=>el.classList.remove('active-seg'));
+    var el=$('cs_'+idx); if(el) el.classList.add('active-seg');
+  }
+  updateLive(t);
+}
+
+// ── painel ao vivo ────────────────────────────────────────────────────────────
+function updateLive(t){
+  var ev=AN.events, i=ToneAnalysis.nearest(ev,t), cur=(i>=0&&Math.abs(ev[i].t-t)<=0.25)?ev[i]:null;
+  $('noteNowName').textContent=cur?cur.note:'—';
+  $('noteNowDetail').textContent=cur?cur.hz+' Hz':(ev.length?'(pausa / sem voz)':'');
+  var pw=ToneAnalysis.pcWindow(ev,t-0.9,t+0.9,t,0.5);
+  if(pw.n<4){
+    if(LIVE_SIG!=='none'){ LIVE_SIG='none'; LIVE_CANDS=[]; $('candPanel').innerHTML='<span class="muted-note">Sem voz neste trecho.</span>'; }
+    return;
+  }
+  var cands=ToneAnalysis.chordCandidates(pw.w,AN.key,5);
+  var sig=cands.map(c=>c.name).join()+'|'+(cur?cur.pc:'-');
+  if(sig===LIVE_SIG) return;
+  LIVE_SIG=sig; LIVE_CANDS=cands;
+  $('candPanel').innerHTML=cands.map((c,k)=>{
+    var role=cur?ToneAnalysis.roleOf(cur.pc,c):null;
+    var roleTxt=cur?(role?'<b>'+cur.note.replace(/\d+$/,'')+' = '+role+'</b> · ':'<span style="color:var(--amber)">'+cur.note.replace(/\d+$/,'')+' fora do acorde</span> · '):'';
+    return '<div class="cand"><div><div><span class="cand-name" style="color:'+CHORD_COLORS[c.root]+'">'+c.name+'</span>'
+      +(c.numeral?'<span class="cand-num">'+c.numeral+'</span>':'<span class="cand-off">fora do tom</span>')+'</div>'
+      +'<div class="cand-sub">'+c.toneNames.join(' · ')+' — '+roleTxt+Math.round(c.fit*100)+'% das notas</div></div>'
+      +'<button class="mini" onclick="playCand('+k+')" title="ouvir">▶</button></div>';
+  }).join('');
+}
+
+// ── ouvir acorde (WebAudio) ───────────────────────────────────────────────────
+function playNotes(root,iv){
+  AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume();
+  var now=AC.currentTime, g=AC.createGain();
+  g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(.22,now+.03); g.gain.exponentialRampToValueAtTime(.0008,now+1.5);
+  g.connect(AC.destination);
+  iv.forEach(function(i){
+    var o=AC.createOscillator(); o.type='triangle'; o.frequency.value=ToneAnalysis.midiToHz(48+root+i)||0;
+    o.connect(g); o.start(now); o.stop(now+1.6);
+  });
+}
+function playCand(k){ var c=LIVE_CANDS[k]; if(c) playNotes(c.root,c.iv); }
+function playPal(k){ var c=PAL[k]; if(c) playNotes(c.root,PAL_IV[c.id]); }
+
+// ── limpar ────────────────────────────────────────────────────────────────────
+function resetInsight(){
+  hideAnalysis();
+  var a=$('mainAudio'); a.removeAttribute('src'); a.load();
+  ['orig','iso'].forEach(k=>{ if(AN.urls[k]) URL.revokeObjectURL(AN.urls[k]); AN.urls[k]=null; });
+  AN.events=[]; TL_SEGS=[]; LIVE_SIG=''; VOCALS_URL=null;
+  FILES.full=FILES.vocal=null;
+  ['Full','Vocal'].forEach(m=>{ $('file'+m+'Name').textContent=''; $('file'+m).value=''; $('btnProcess'+m).disabled=true; $('btnReset'+m).style.display='none'; hideError('error'+m); hideProgress(m); });
+  $('fullFallback').style.display='none'; $('fallbackFile').value='';
 }
 </script>
 </body>
