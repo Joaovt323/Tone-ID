@@ -58,7 +58,14 @@
     .player-seek{flex:1;accent-color:var(--teal);height:4px;cursor:pointer}
     .src-select{background:var(--surface);color:var(--text);border:1px solid var(--border2);border-radius:var(--radius);font-size:12px;padding:6px 8px;font-family:'DM Sans',sans-serif}
     /* gráfico de notas */
-    .note-timeline-wrap{position:relative;height:190px;margin-bottom:4px;cursor:pointer}
+    .chart-bar{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+    .chart-bar button{padding:4px 12px;font-size:14px;line-height:1.2}
+    .chart-bar .zlabel{font-size:12px;color:var(--muted);font-family:'DM Mono',monospace;min-width:92px}
+    .chart-bar label{font-size:12px;color:var(--muted);display:flex;gap:5px;align-items:center;cursor:pointer;margin-left:auto}
+    .chart-bar label input{accent-color:var(--teal)}
+    .chart-scroll{overflow-x:auto;overflow-y:hidden;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface2)}
+    .chart-inner{position:relative;height:200px;width:100%;cursor:pointer}
+    .zhint{font-size:11px;color:var(--muted);margin-top:6px}
     /* painel live */
     .live-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr);gap:12px;margin-bottom:12px}
     @media(max-width:700px){.live-grid{grid-template-columns:1fr}}
@@ -213,7 +220,15 @@
           </div>
         </div>
         <div class="sec-label" style="margin-top:14px;margin-bottom:6px">Notas cantadas ao longo do tempo — clique no gráfico para pular</div>
-        <div class="note-timeline-wrap"><canvas id="noteChart" role="img" aria-label="Notas detectadas na voz ao longo do tempo"></canvas></div>
+        <div class="chart-bar">
+          <button onclick="zoomBy(1/1.5)" title="Encolher a linha do tempo" aria-label="Diminuir zoom">−</button>
+          <button onclick="zoomBy(1.5)" title="Esticar a linha do tempo" aria-label="Aumentar zoom">+</button>
+          <button onclick="setZoom(1)" title="Mostrar a música inteira" style="font-size:12px">Ajustar</button>
+          <span class="zlabel" id="zoomLabel"></span>
+          <label><input type="checkbox" id="followChk" checked onchange="FOLLOW=this.checked"> seguir o cursor</label>
+        </div>
+        <div class="chart-scroll" id="chartScroll"><div class="chart-inner" id="chartInner"><canvas id="noteChart" role="img" aria-label="Notas detectadas na voz ao longo do tempo"></canvas></div></div>
+        <div class="zhint">Role para os lados para navegar · Ctrl + roda do mouse para esticar/encolher</div>
       </div>
 
       <div class="live-grid">
@@ -680,6 +695,54 @@ var cursorPlugin={ id:'cursor', afterDraw(chart){
   ctx.save(); ctx.beginPath(); ctx.moveTo(chart.curX,y.top); ctx.lineTo(chart.curX,y.bottom);
   ctx.lineWidth=1.5; ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.stroke(); ctx.restore();
 }};
+// rótulos das notas (C, E, G) que ficam fixos à esquerda mesmo com o gráfico esticado e rolado
+var stickyYPlugin={ id:'stickyY', afterDraw(chart){
+  var sc=document.getElementById('chartScroll'), y=chart.scales.y, ctx=chart.ctx, x0=sc?sc.scrollLeft:0;
+  ctx.save(); ctx.font='10px DM Mono, monospace'; ctx.textBaseline='middle';
+  for(var v=Math.ceil(y.min); v<=Math.floor(y.max); v++){
+    if(![0,4,7].includes(((v%12)+12)%12)) continue;
+    var py=y.getPixelForValue(v), lbl=midiName(v), w=ctx.measureText(lbl).width+8;
+    ctx.fillStyle='rgba(28,35,48,.88)'; ctx.fillRect(x0,py-7,w,14);
+    ctx.fillStyle='#7d8590'; ctx.fillText(lbl,x0+4,py);
+  }
+  ctx.restore();
+}};
+
+// ── zoom (esticar/encolher a linha do tempo) ─────────────────────────────────
+var ZOOM=1, ZMAX=60, FOLLOW=true, LASTPROG=0, ZOOM_BOUND=false;
+function progScroll(sc,v){ LASTPROG=performance.now(); sc.scrollLeft=v; }
+function updateZoomLabel(){
+  if(!A) return;
+  var vis=A.dur/ZOOM;
+  document.getElementById('zoomLabel').textContent='×'+ZOOM.toFixed(ZOOM<10?1:0)+' · ~'+(vis>=90?Math.round(vis/60)+' min':Math.round(vis)+' s')+' na tela';
+}
+function zoomBy(f){ setZoom(ZOOM*f); }
+// anchorT/anchorPx: o instante anchorT permanece na posição anchorPx da janela visível
+function setZoom(z,anchorT,anchorPx){
+  if(!A||!NOTE_CHART) return;
+  var sc=document.getElementById('chartScroll'), inn=document.getElementById('chartInner');
+  z=Math.max(1,Math.min(ZMAX,z));
+  if(anchorT==null){ anchorPx=sc.clientWidth/2; anchorT=NOTE_CHART.scales.x.getValueForPixel(sc.scrollLeft+anchorPx); }
+  ZOOM=z; inn.style.width=(z*100)+'%';
+  NOTE_CHART.resize();
+  progScroll(sc,Math.max(0,NOTE_CHART.scales.x.getPixelForValue(anchorT)-anchorPx));
+  updateZoomLabel(); vUpdate(true);
+}
+function bindZoomEvents(){
+  if(ZOOM_BOUND) return; ZOOM_BOUND=true;
+  var sc=document.getElementById('chartScroll');
+  sc.addEventListener('wheel',function(e){
+    if(!(e.ctrlKey||e.metaKey)||!NOTE_CHART) return;
+    e.preventDefault();
+    var px=e.clientX-sc.getBoundingClientRect().left;
+    setZoom(ZOOM*(e.deltaY<0?1.25:0.8), NOTE_CHART.scales.x.getValueForPixel(sc.scrollLeft+px), px);
+  },{passive:false});
+  sc.addEventListener('scroll',function(){
+    if(performance.now()-LASTPROG>150){ FOLLOW=false; document.getElementById('followChk').checked=false; } // o usuário rolou manualmente
+    if(NOTE_CHART) NOTE_CHART.draw();
+  });
+}
+
 function buildNoteChart(){
   if(NOTE_CHART){ NOTE_CHART.destroy(); NOTE_CHART=null; }
   // gráfico desenhado a partir das notas já limpas (não dos quadros brutos, que erram nas trocas de nota)
@@ -689,14 +752,18 @@ function buildNoteChart(){
     pts.push({x:e.start,y:e.midi},{x:e.end,y:e.midi});
     lo=Math.min(lo,e.midi); hi=Math.max(hi,e.midi); prevEnd=e.end;
   });
+  ZMAX=Math.max(4,A.dur/5); ZOOM=Math.max(1,Math.min(ZMAX,A.dur/45));   // músicas longas já abrem esticadas (~45 s na tela)
+  FOLLOW=true; document.getElementById('followChk').checked=true;
+  document.getElementById('chartInner').style.width=(ZOOM*100)+'%'; document.getElementById('chartScroll').scrollLeft=0;
+  bindZoomEvents(); updateZoomLabel();
   NOTE_CHART=new Chart(document.getElementById('noteChart'),{
-    type:'line', plugins:[cursorPlugin],
+    type:'line', plugins:[cursorPlugin,stickyYPlugin],
     data:{datasets:[{data:pts,borderColor:'#5b9cf6',borderWidth:1.6,pointRadius:0,stepped:false,tension:0,spanGaps:false}]},
-    options:{ responsive:true, maintainAspectRatio:false, animation:false, parsing:false,
+    options:{ responsive:true, maintainAspectRatio:false, animation:false, parsing:false, layout:{padding:{left:34}},
       plugins:{legend:{display:false},tooltip:{enabled:false}},
       scales:{
-        x:{type:'linear',min:0,max:A.dur,display:false},
-        y:{min:Math.floor(lo)-2,max:Math.ceil(hi)+2,ticks:{color:'#7d8590',font:{size:10},stepSize:1,autoSkip:false,callback:v=>Number.isInteger(v)&&[0,4,7].includes(((v%12)+12)%12)?midiName(v):''},grid:{color:'rgba(100,110,120,.12)'},border:{display:false}}
+        x:{type:'linear',min:0,max:A.dur,grid:{display:false},border:{color:'rgba(255,255,255,.12)'},ticks:{color:'#7d8590',font:{size:10},maxRotation:0,autoSkip:true,callback:v=>v%1?'':fmtTime(v)}},
+        y:{min:Math.floor(lo)-2,max:Math.ceil(hi)+2,ticks:{display:false,stepSize:1},grid:{color:'rgba(100,110,120,.12)'},border:{display:false}}
       }
     }
   });
@@ -711,7 +778,14 @@ function vUpdate(force){
   if(!A) return;
   var a=document.getElementById('vAudio'), t=a.currentTime, dur=a.duration||A.dur;
   document.getElementById('vSeek').value=t; document.getElementById('vTime').textContent=fmtTime(t)+' / '+fmtTime(dur);
-  if(NOTE_CHART){ NOTE_CHART.curX=NOTE_CHART.scales.x.getPixelForValue(t); NOTE_CHART.draw(); }
+  if(NOTE_CHART){
+    NOTE_CHART.curX=NOTE_CHART.scales.x.getPixelForValue(t);
+    if(FOLLOW&&ZOOM>1&&(!a.paused||force)){
+      var sc=document.getElementById('chartScroll'), x=NOTE_CHART.curX, v0=sc.scrollLeft, w=sc.clientWidth;
+      if(x<v0+w*0.08||x>v0+w*0.9) progScroll(sc,Math.max(0,x-w*0.25));
+    }
+    NOTE_CHART.draw();
+  }
 
   var res=suggestChords(A.events,t,A.key);
   var cur=res.current;
